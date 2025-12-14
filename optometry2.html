@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>驗光師雙眼視覺處方系統 (Dynamic Formula)</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #2980b9;
+            --bg-color: #f4f6f7;
+            --card-bg: #ffffff;
+            --success-color: #27ae60;
+            --warning-color: #d35400;
+            --danger-color: #c0392b;
+            --info-color: #8e44ad;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 15px;
+            color: #333;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding-bottom: 60px;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-color);
+            font-size: 1.6rem;
+            margin-bottom: 25px;
+            font-weight: 700;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            border-top: 4px solid transparent;
+        }
+        
+        .card.input-section { border-top-color: var(--accent-color); }
+        .card.result-section { border-top-color: var(--success-color); }
+        .card.rx-section { border-top-color: var(--warning-color); }
+        .card.final-section { border-top-color: var(--info-color); background-color: #fdfefe; border: 2px solid var(--info-color); }
+
+        .card-header {
+            font-weight: bold;
+            font-size: 1.15rem;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #eee;
+            color: var(--primary-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.95rem; }
+
+        .row { display: flex; gap: 10px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 100px; }
+
+        input[type="number"], select {
+            width: 100%; padding: 12px;
+            border: 1px solid #ccc; border-radius: 6px;
+            box-sizing: border-box; font-size: 16px;
+            background: #fff;
+        }
+        input:focus { border-color: var(--accent-color); outline: none; background-color: #fbfbfb; }
+
+        .hidden { display: none; }
+        .vergence-group { background-color: #ecf0f1; padding: 12px; border-radius: 8px; margin-top: 10px; }
+
+        .btn-calc {
+            width: 100%; padding: 16px;
+            background-color: var(--accent-color); color: white;
+            border: none; border-radius: 8px;
+            font-size: 1.3rem; font-weight: bold;
+            cursor: pointer; margin-top: 20px;
+            box-shadow: 0 4px 10px rgba(41, 128, 185, 0.4);
+            transition: background 0.2s;
+        }
+        .btn-calc:hover { background-color: #1f618d; }
+
+        .result-box { margin-top: 30px; display: none; }
+        
+        .data-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 15px;
+        }
+        .data-item { background: #f8f9fa; padding: 12px; border-radius: 8px; text-align: center; }
+        .data-label { font-size: 0.85rem; color: #7f8c8d; margin-bottom: 5px; }
+        .data-value { font-size: 1.2rem; font-weight: 800; color: #2c3e50; }
+        .highlight { color: var(--danger-color); }
+        .safe { color: var(--success-color); }
+        
+        .diag-title { font-size: 1.4rem; color: var(--info-color); font-weight: bold; margin-bottom: 10px; text-align: center; }
+        
+        .patient-script {
+            margin-top: 15px; padding: 15px;
+            background-color: #f4ecf7; border-radius: 8px;
+            color: #555; line-height: 1.6; font-size: 0.95rem;
+        }
+
+        .final-list { list-style: none; padding: 0; margin: 0; }
+        .final-list li {
+            padding: 12px; margin-bottom: 8px;
+            background: #fff; border-bottom: 1px solid #eee;
+            display: flex; align-items: flex-start;
+        }
+        .rank-num {
+            background: var(--info-color); color: white;
+            width: 24px; height: 24px; border-radius: 50%;
+            text-align: center; line-height: 24px; font-weight: bold;
+            margin-right: 12px; flex-shrink: 0;
+            font-size: 0.9rem;
+        }
+        .rank-content { flex: 1; }
+        .rank-content strong { display: block; color: #333; margin-bottom: 4px; }
+        .rank-content span { font-size: 0.9rem; color: #666; }
+        
+        .calc-add-val {
+            display: inline-block;
+            margin-top: 5px;
+            padding: 2px 6px;
+            background-color: #e8f8f5;
+            color: #16a085;
+            border: 1px solid #16a085;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.95rem;
+        }
+
+        .refractive-advice {
+            background-color: #fef9e7;
+            border-left: 5px solid #f1c40f;
+            padding: 15px; margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        .refractive-advice h3 { margin: 0 0 5px 0; font-size: 1.1rem; color: #d35400; }
+        .refractive-advice p { margin: 0; color: #555; font-weight: 500; }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>驗光師雙眼視覺處方系統</h1>
+
+    <div class="card input-section">
+        <div class="card-header">1. 屈光檢查 (Refraction)</div>
+        <label>OD (右眼)</label>
+        <div class="row">
+            <div class="col"><input type="number" id="od_sph" placeholder="SPH" step="0.25"></div>
+            <div class="col"><input type="number" id="od_cyl" placeholder="CYL" step="0.25"></div>
+            <div class="col"><input type="number" id="od_axis" placeholder="AXIS" step="1"></div>
+        </div>
+        <label style="margin-top: 10px;">OS (左眼)</label>
+        <div class="row">
+            <div class="col"><input type="number" id="os_sph" placeholder="SPH" step="0.25"></div>
+            <div class="col"><input type="number" id="os_cyl" placeholder="CYL" step="0.25"></div>
+            <div class="col"><input type="number" id="os_axis" placeholder="AXIS" step="1"></div>
+        </div>
+    </div>
+
+    <div class="card input-section">
+        <div class="card-header">2. 遠方眼位 (Distance 6m)</div>
+        <div class="form-group">
+            <label>水平稜鏡 (DLP H)</label>
+            <div class="row">
+                <div class="col" style="flex:2"><input type="number" id="dlp_h_val" placeholder="稜鏡量 (Δ)" step="0.5"></div>
+                <div class="col" style="flex:3">
+                    <select id="dlp_h_dir" onchange="toggleVergence('dist')">
+                        <option value="ortho">Ortho (正位)</option>
+                        <option value="eso">Eso (內斜/EP)</option>
+                        <option value="exo">Exo (外斜/XP)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <div id="dhv_bi_section" class="vergence-group hidden">
+            <label>BI 融像力 (因內斜測量)</label>
+            <div class="row">
+                <div class="col"><input type="number" id="dhv_bi_rec" placeholder="恢復點 Recovery"></div>
+            </div>
+        </div>
+
+        <div id="dhv_bo_section" class="vergence-group hidden">
+            <label>BO 融像力 (因外斜測量)</label>
+            <div class="row">
+                <div class="col"><input type="number" id="dhv_bo_blur" placeholder="模糊 Blur"></div>
+                <div class="col"><input type="number" id="dhv_bo_break" placeholder="破裂 Break"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card input-section">
+        <div class="card-header">3. 近方眼位 (Near 40cm)</div>
+        <div class="form-group">
+            <label>水平稜鏡 (NLP H)</label>
+            <div class="row">
+                <div class="col" style="flex:2"><input type="number" id="nlp_h_val" placeholder="稜鏡量 (Δ)" step="0.5"></div>
+                <div class="col" style="flex:3">
+                    <select id="nlp_h_dir" onchange="toggleVergence('near')">
+                        <option value="ortho">Ortho (正位)</option>
+                        <option value="eso">Eso (內斜/EP)</option>
+                        <option value="exo">Exo (外斜/XP)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="nhv_bi_section" class="vergence-group hidden">
+            <label>BI 融像力 (因內斜測量)</label>
+            <div class="row">
+                <div class="col"><input type="number" id="nhv_bi_rec" placeholder="恢復點 Recovery"></div>
+            </div>
+        </div>
+
+        <div id="nhv_bo_section" class="vergence-group hidden">
+            <label>BO 融像力 (因外斜測量)</label>
+            <div class="row">
+                <div class="col"><input type="number" id="nhv_bo_blur" placeholder="模糊 Blur"></div>
+                <div class="col"><input type="number" id="nhv_bo_break" placeholder="破裂 Break"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card input-section">
+        <div class="row">
+            <div class="col"><label>PD (cm)</label><input type="number" id="pd_val" placeholder="6.4" step="0.1"></div>
+            <div class="col"><label>近用距離 (m)</label><input type="number" id="near_dist" value="0.4" step="0.05"></div>
+        </div>
+    </div>
+
+    <button class="btn-calc" onclick="calculate()">分析診斷 & 產生處方建議</button>
+
+    <div id="result_area" class="result-box">
+        
+        <div class="card result-section">
+            <div class="card-header">診斷結果 (Diagnosis)</div>
+            <div class="diag-title" id="diag_result">--</div>
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="data-label">Custom AC/A</div>
+                    <div class="data-value highlight" id="res_aca">--</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">遠方眼位</div>
+                    <div class="data-value" id="res_dlp">--</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">近方眼位</div>
+                    <div class="data-value" id="res_nlp">--</div>
+                </div>
+            </div>
+            <div class="patient-script">
+                <strong>🗣 給病人的口述：</strong><br>
+                <span id="diag_script">--</span>
+            </div>
+        </div>
+
+        <div class="card rx-section">
+            <div class="card-header">數據計算參考 (Calculation)</div>
+            <div style="font-size:0.9rem; color:#666; margin-bottom:10px;">*此區為純公式計算值，實際處方請參考下方最終建議</div>
+            
+            <div class="data-grid">
+                <div class="data-item">
+                    <div class="data-label">遠方稜鏡需求</div>
+                    <div class="data-value" id="dist_prism_raw">--</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">近方稜鏡需求</div>
+                    <div class="data-value" id="near_prism_raw">--</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card final-section">
+            <div class="card-header" style="color:#8e44ad;">🏆 最終處方建議 (Final Recommendation)</div>
+            
+            <div class="refractive-advice">
+                <h3>1. 球鏡度數調整原則 (Refractive Strategy)</h3>
+                <p id="refractive_advice_text">分析中...</p>
+            </div>
+
+            <h3 style="font-size:1.1rem; color:#2c3e50; margin-bottom:10px; padding-left:10px;">2. 處方優先順序 (Treatment Priority)</h3>
+            <ul class="final-list" id="treatment_list">
+                </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleVergence(type) {
+        const dirId = type === 'dist' ? 'dlp_h_dir' : 'nlp_h_dir';
+        const biId = type === 'dist' ? 'dhv_bi_section' : 'nhv_bi_section';
+        const boId = type === 'dist' ? 'dhv_bo_section' : 'nhv_bo_section';
+        
+        const dir = document.getElementById(dirId).value;
+        const biSec = document.getElementById(biId);
+        const boSec = document.getElementById(boId);
+
+        biSec.classList.add('hidden');
+        boSec.classList.add('hidden');
+
+        if (dir === 'eso') biSec.classList.remove('hidden');
+        if (dir === 'exo') boSec.classList.remove('hidden');
+    }
+
+    function calculate() {
+        const odSph = parseFloat(document.getElementById('od_sph').value) || 0;
+        const osSph = parseFloat(document.getElementById('os_sph').value) || 0;
+        const avgSph = (odSph + osSph) / 2;
+
+        const pd = parseFloat(document.getElementById('pd_val').value);
+        const nearDist = parseFloat(document.getElementById('near_dist').value); // 動態近用距離
+        
+        let dlpVal = parseFloat(document.getElementById('dlp_h_val').value) || 0;
+        const dlpDir = document.getElementById('dlp_h_dir').value;
+        
+        let nlpVal = parseFloat(document.getElementById('nlp_h_val').value) || 0;
+        const nlpDir = document.getElementById('nlp_h_dir').value;
+
+        if (isNaN(pd)) { alert("請輸入瞳距 (PD)"); return; }
+        if (isNaN(nearDist)) { alert("請輸入近用距離 (m)"); return; }
+
+        // --- 客製化 AC/A 計算 (完全動態化) ---
+        // 公式 1: A = PD / (近用距離 + 0.027)
+        const valA = pd / (nearDist + 0.027);
+
+        // 符號規則: 
+        // 遠方: Exo(+), Eso(-)
+        // 近方: Exo(-), Eso(+)
+        let distSign = (dlpDir === 'exo') ? 1 : (dlpDir === 'eso' ? -1 : 0);
+        let nearSign = (nlpDir === 'exo') ? -1 : (nlpDir === 'eso' ? 1 : 0);
+
+        // 公式 2: 總和 = A + 遠方 + 近方
+        let sum = valA + (dlpVal * distSign) + (nlpVal * nearSign);
+
+        // 公式 3: AC/A = 總和 * 近用距離
+        const aca = sum * nearDist;
+
+
+        // --- 診斷邏輯 ---
+        const diagInfo = determineDiagnosis(aca, dlpDir, dlpVal, nlpDir, nlpVal);
+
+        // --- 純公式稜鏡計算 ---
+        const distBiRec = parseFloat(document.getElementById('dhv_bi_rec').value) || 0;
+        const distBoBlur = parseFloat(document.getElementById('dhv_bo_blur').value) || 0;
+        const distBoBreak = parseFloat(document.getElementById('dhv_bo_break').value) || 0;
+        const distRx = calcRawPrism(dlpVal, dlpDir, distBiRec, distBoBlur, distBoBreak);
+
+        const nearBiRec = parseFloat(document.getElementById('nhv_bi_rec').value) || 0;
+        const nearBoBlur = parseFloat(document.getElementById('nhv_bo_blur').value) || 0;
+        const nearBoBreak = parseFloat(document.getElementById('nhv_bo_break').value) || 0;
+        const nearRx = calcRawPrism(nlpVal, nlpDir, nearBiRec, nearBoBlur, nearBoBreak);
+
+        // --- 顯示 ---
+        const resultBox = document.getElementById('result_area');
+        resultBox.style.display = 'block';
+
+        document.getElementById('diag_result').innerText = diagInfo.name;
+        document.getElementById('diag_script').innerText = diagInfo.script;
+        document.getElementById('res_aca').innerText = aca.toFixed(2) + " / 1";
+        
+        const dText = document.getElementById('dlp_h_dir').options[document.getElementById('dlp_h_dir').selectedIndex].text.split(' ')[0];
+        const nText = document.getElementById('nlp_h_dir').options[document.getElementById('nlp_h_dir').selectedIndex].text.split(' ')[0];
+        document.getElementById('res_dlp').innerText = (dlpDir === 'ortho' ? 'Ortho' : `${dlpVal} ${dText}`);
+        document.getElementById('res_nlp').innerText = (nlpDir === 'ortho' ? 'Ortho' : `${nlpVal} ${nText}`);
+
+        const fmtPrism = (rx) => rx > 0 ? `${rx.toFixed(2)} Δ` : "Pass";
+        document.getElementById('dist_prism_raw').innerText = fmtPrism(distRx);
+        document.getElementById('dist_prism_raw').className = distRx > 0 ? "data-value highlight" : "data-value safe";
+        
+        document.getElementById('near_prism_raw').innerText = fmtPrism(nearRx);
+        document.getElementById('near_prism_raw').className = nearRx > 0 ? "data-value highlight" : "data-value safe";
+
+        generateFinalAdvice(avgSph, aca, dlpDir, nlpDir, diagInfo.type, distRx, nearRx);
+        resultBox.scrollIntoView({behavior: "smooth"});
+    }
+
+    function calcRawPrism(val, dir, biRec, boBlur, boBreak) {
+        if (val === 0 || dir === 'ortho') return 0;
+        if (dir === 'exo') {
+            let reserve = boBlur > 0 ? boBlur : boBreak;
+            let p = (2 * val - reserve) / 3;
+            return p > 0 ? p : 0;
+        } else {
+            let p = (val - biRec) / 2;
+            return p > 0 ? p : 0;
+        }
+    }
+
+    function determineDiagnosis(aca, dDir, dVal, nDir, nVal) {
+        let info = { name: "正常 / 未分類 (Ortho)", script: "雙眼視覺功能正常，無需特殊處理。", type: "OTHER" };
+        
+        const isHigh = aca > 6;
+        const isLow = aca < 4;
+        const isNorm = aca >= 4 && aca <= 6;
+
+        // CI 集合不足 (Near Exo > Far Exo, Low AC/A)
+        // 修正邏輯：即使遠方有輕微 Eso (例如 <3)，只要近方 Exo 且 AC/A 低，仍判為 CI
+        if (nDir === 'exo' && isLow) {
+             if (dDir !== 'eso' || (dDir === 'eso' && dVal < 3)) {
+                info = {name: "集合不足 (CI)", script: "您看近的時候（看書、手機）容易疲勞、字體模糊浮動，想睡覺，因為眼睛內聚力不足。", type: "CI"};
+                return info;
+             }
+        }
+
+        // DI 散開不足
+        if (dDir === 'eso' && isLow) {
+             info = {name: "散開不足 (DI)", script: "您看遠方容易出現複視或模糊（如開車、看電視），反而是看近的時候比較舒服。這是因為眼睛看遠時散開的能力不足。", type: "DI"};
+        }
+        else if (nDir === 'eso' && isHigh) {
+            if (dDir === 'ortho' || dDir === 'exo' || (dDir === 'eso' && nVal > dVal)) {
+                info = {name: "集合過度 (CE)", script: "看近容易頭痛、甚至複視，因為看近時眼睛內聚調節過強。", type: "CE"};
+            }
+        }
+        else if (dDir === 'exo' && isHigh) {
+             info = {name: "散開過度 (DE)", script: "看遠容易跑掉變重影，畏光，發呆時明顯。反而看近時比較正常。", type: "DE"};
+        }
+        else if (dDir === 'exo' && nDir === 'exo' && isNorm) {
+             info = {name: "單純外隱斜 (Basic Exo)", script: "看遠看近都容易疲勞，眼肌耐力較差。", type: "B_EXO"};
+        }
+        else if (dDir === 'eso' && nDir === 'eso' && isNorm) {
+             info = {name: "單純內隱斜 (Basic Eso)", script: "眼睛容易緊繃酸痛，調節放鬆能力較差。", type: "B_ESO"};
+        }
+        return info;
+    }
+
+    function generateFinalAdvice(avgSph, aca, dDir, nDir, diagType, distRx, nearRx) {
+        const isMyopia = avgSph <= 0;
+        const refTypeStr = isMyopia ? "近視 (Myopia)" : "遠視 (Hyperopia)";
+        let generalPhoria = 'ortho';
+        if (dDir === 'eso' || nDir === 'eso') generalPhoria = 'eso';
+        else if (dDir === 'exo' || nDir === 'exo') generalPhoria = 'exo';
+
+        let strategyText = `患者屈光狀態：${refTypeStr}<br>`;
+        if (isMyopia) {
+            if (generalPhoria === 'ortho') strategyText += "建議：正常全矯正 (Full Correction)。";
+            else if (generalPhoria === 'eso') { 
+                if (aca > 6) strategyText += "建議：<span style='color:red'>欠矯正 (Under Correction)</span>。度數可矯正不足，或看近使用 ADD。";
+                else strategyText += "建議：正常矯正，或稍微欠矯正。";
+            } else if (generalPhoria === 'exo') {
+                if (aca < 4) strategyText += "建議：<span style='color:blue'>過矯正 (Over Correction)</span>。可適度增加近視度數以刺激調節性集合。";
+                else strategyText += "建議：正常全矯正。";
+            }
+        } else {
+            if (generalPhoria === 'ortho') strategyText += "建議：正常驗配，視力清晰即可。";
+            else if (generalPhoria === 'eso') {
+                if (aca > 6) strategyText += "建議：<span style='color:blue'>全矯正或過矯正 (Full/Over Plus)</span>。盡量給足遠視度數。";
+                else strategyText += "建議：全矯正 (Full Correction)。給足正度數。";
+            } else if (generalPhoria === 'exo') {
+                if (aca < 4) strategyText += "建議：<span style='color:red'>欠矯正 (Under Correction)</span>。減少遠視度數(Cut Plus)。";
+                else strategyText += "建議：低矯正 (Under Correction)。";
+            }
+        }
+        document.getElementById('refractive_advice_text').innerHTML = strategyText;
+
+        const ul = document.getElementById('treatment_list');
+        ul.innerHTML = "";
+
+        const addLi = (rank, title, desc) => {
+            ul.innerHTML += `<li><div class="rank-num">${rank}</div><div class="rank-content"><strong>${title}</strong><span>${desc}</span></div></li>`;
+        };
+
+        const getLensAddText = (prismVal, type) => {
+            if (aca === 0 || prismVal <= 0) return "無法計算 (Prism or AC/A is 0)";
+            let sign = (type === 'exo') ? "-" : "+"; 
+            let val = prismVal / aca;
+            let note = (type === 'exo') ? "過矯/Cut Plus" : "低矯/Add";
+            return `<br><span class="calc-add-val">建議加入度數: ${sign}${val.toFixed(2)} D</span>`;
+        };
+
+        let sphereTextCI = "效果較差。近視過矯可能有些微幫助。" + getLensAddText(nearRx, 'exo');
+        let sphereTextCE = "首選。給予近用加入度數 (Plus Add)。" + getLensAddText(nearRx, 'eso');
+        let sphereTextDI = "無效。改變球鏡通常無明顯幫助。" + getLensAddText(distRx, 'eso');
+        let sphereTextDE = "利用過矯近視度數刺激調節性集合 (效果不錯)。" + getLensAddText(distRx, 'exo');
+        
+        let basicExoPrism = Math.max(distRx, nearRx);
+        let basicEsoPrism = Math.max(distRx, nearRx);
+        let sphereTextBExo = "過矯負鏡 (Over-minus) 有輔助效果。" + getLensAddText(basicExoPrism, 'exo');
+        let sphereTextBEso = "盡量給足遠視度數。" + getLensAddText(basicEsoPrism, 'eso');
+
+        switch(diagType) {
+            case "CI": // 集合不足 (Near Exo)
+                addLi(1, "視力訓練 (VT)", "首選。訓練內直肌集合能力。");
+                addLi(2, "稜鏡 (Prism)", "若訓練無效，可配戴 BI 稜鏡 (近用為主)。");
+                addLi(3, "球鏡矯正", sphereTextCI);
+                break;
+            case "CE": // 集合過度 (Near Eso)
+                addLi(1, "球鏡 / 雙光鏡片 (ADD)", sphereTextCE); 
+                addLi(2, "稜鏡 (Prism)", "次選。若 ADD 效果不彰，可考慮近用 BO 稜鏡。");
+                addLi(3, "視力訓練 (VT)", "訓練散開能力，但效果較慢。");
+                break;
+            case "DI": // 散開不足 (Dist Eso)
+                addLi(1, "稜鏡 (Prism)", `首選。建議配戴遠用 BO 稜鏡 (${distRx.toFixed(1)}Δ)。`);
+                addLi(2, "視力訓練 (VT)", "次選。訓練遠方散開能力 (BO訓練)，但效果有限。");
+                addLi(3, "球鏡矯正", sphereTextDI);
+                break;
+            case "DE": // 散開過度 (Dist Exo)
+                addLi(1, "視力訓練 (VT)", "首選。訓練內聚能力以控制看遠的外斜。");
+                addLi(2, "球鏡矯正 (Over-minus)", sphereTextDE);
+                addLi(3, "稜鏡 (Prism)", "最後手段。若上述無效，可配戴 BI 稜鏡。");
+                break;
+            case "B_EXO": // 單純外斜
+                addLi(1, "視力訓練 (VT)", "增加正融像性集合 (PFV)。");
+                addLi(2, "稜鏡 (Prism)", "BI 稜鏡 (依照 Sheard's 法則處方)。");
+                addLi(3, "球鏡矯正", sphereTextBExo);
+                break;
+            case "B_ESO": // 單純內斜
+                addLi(1, "稜鏡 (Prism)", "BO 稜鏡 (依照 1:1 法則處方)。");
+                addLi(2, "球鏡矯正", sphereTextBEso);
+                addLi(3, "視力訓練 (VT)", "訓練負融像性散開 (NFV)。");
+                break;
+            default:
+                addLi(1, "觀察", "目前數據無明顯異常，定期追蹤即可。");
+        }
+    }
+</script>
+
+</body>
+</html>
